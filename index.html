@@ -15,6 +15,7 @@
   --accent:light-dark(#c8202e,#ff4d5a);--k4:light-dark(#16171a,#f2f2f2);--k4ink:light-dark(#fff,#111);
   --bd:#1f6fd1;--dvd:#7a5bd6}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;letter-spacing:.01em}
 button,input,select{font:inherit;color:inherit}
@@ -188,6 +189,20 @@ dialog::backdrop{background:rgb(0 0 0/.65)}
 .set p{font-size:14px;color:var(--muted);margin:6px 0}
 .btn{min-height:44px;border-radius:10px;border:0;padding:0 16px;font-weight:600;cursor:pointer;background:var(--accent);color:#fff;margin:14px 8px 0 0}
 .btn.alt{background:var(--line);color:var(--ink)}
+.picker{padding:0 22px 22px}.picker:empty{display:none}
+.picker h3{font-size:24px;margin:4px 0 10px}
+.pkform{display:flex;gap:8px;flex-wrap:wrap}
+.pkform input{flex:1 1 200px;min-height:44px;font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 12px}
+.pkform .btn{margin:0}
+.pkres{display:flex;gap:8px;overflow-x:auto;padding:10px 0}
+.pkres button{flex:none;display:flex;gap:8px;align-items:center;max-width:220px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:6px 10px 6px 6px;cursor:pointer;font-size:13px}
+.pkres button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.pkres img{width:34px;height:51px;object-fit:cover;border-radius:4px;background:var(--line)}
+.pkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.pkgrid button{border:3px solid transparent;padding:0;border-radius:7px;overflow:hidden;cursor:pointer;aspect-ratio:2/3;background:var(--line)}
+.pkgrid button.sel{border-color:var(--accent)}
+.pkgrid img{width:100%;height:100%;object-fit:cover;display:block}
+.pkmsg{color:var(--muted);font-size:14px;margin:8px 0}
 </style>
 <footer>
   <div class="wrap">
@@ -275,6 +290,7 @@ function buildFilms(rows){
 const CACHE_KEY = 'fs-posters-v1';
 let cache = store.get(CACHE_KEY, {});
 let tmdbKey = store.get('fs-tmdb-key', '');
+let picks = store.get('fs-picks', {});
 let saveT;
 const saveCache = () => { clearTimeout(saveT); saveT = setTimeout(() => store.set(CACHE_KEY, cache), 800); };
 const srcTag = () => tmdbKey ? 'tmdb' : 'wiki';
@@ -360,7 +376,7 @@ function pump(){
 }
 function hue(s){ let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
 function posterHTML(f){
-  const c = cache[f.key];
+  const c = picks[f.key] || cache[f.key];
   const inner = c?.u ? `<img src="${esc(c.u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
     : `<div class="ph" style="background:linear-gradient(160deg,hsl(${hue(f.title)} 35% 30%),hsl(${(hue(f.title)+40)%360} 40% 14%))">${esc(cleanTitle(f.title))}</div>`;
   const edc = f.ed === 'Steelbook' ? ' steel' : f.ed === 'Mediabook' ? ' media' : '';
@@ -489,21 +505,74 @@ function renderStats(list){
 
 /* ---------- Detail ---------- */
 function openFilm(f){
-  const c = cache[f.key];
+  const c = picks[f.key] || cache[f.key];
   const others = films.filter(o => o !== f && cleanTitle(o.title).toLowerCase() === cleanTitle(f.title).toLowerCase() && o.year === f.year);
   const rows = [['Jahr', f.year], ['Genre', f.genreRaw], ['Regie', f.director], ['FSK', f.fskRaw], ['Format', f.format], ['Edition', f.edition],
     ['Label', f.label], ['Laufzeit', f.run ? f.run + ' Min.' : ''], ['Wert', f.value != null ? eur(f.value) : '']].filter(r => r[1]);
   const srcName = c?.s === 'tmdb' ? 'TMDB' : 'Wikipedia';
-  $('dlgBody').innerHTML = `<div class="dlg"><div class="poster">${posterHTML(f)}</div><div>
+  $('dlgBody').innerHTML = `<div class="dlg" data-i="${f.i}" data-key="${esc(f.key)}"><div class="poster">${posterHTML(f)}</div><div>
     <h2>${esc(f.title)}</h2><div style="color:var(--muted)">${esc(f.ed)} · ${esc(f.format)}</div>
     <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
     <div class="links">${c?.l ? `<a href="${esc(c.l)}" target="_blank" rel="noopener">Auf ${srcName} ansehen</a>` : ''}
       <a href="https://www.ofdb.de/suchergebnis/?${new URLSearchParams({ SText: cleanTitle(f.title) })}" target="_blank" rel="noopener">OFDb</a>
       <a href="https://www.imdb.com/find/?${new URLSearchParams({ q: cleanTitle(f.title) + ' ' + f.year })}" target="_blank" rel="noopener">IMDb</a></div>
     ${others.length ? `<p class="also">Auch in deiner Sammlung: ${others.map(o => esc(`${o.edition} (${o.format})`)).join(', ')}</p>` : ''}
-  </div></div>`;
+    ${tmdbKey ? `<button class="btn alt" id="pickBtn">Anderes Poster wählen</button>` : `<p class="also">Tipp: Mit TMDB-Key in den Einstellungen kannst du hier das Poster selbst aussuchen.</p>`}
+  </div></div><div class="picker" id="picker"></div>`;
+  $('pickBtn')?.addEventListener('click', () => openPicker(f));
   $('dlgFilm').showModal();
   want(f);
+}
+
+/* ---------- Poster-Auswahl ---------- */
+const T185 = p => 'https://image.tmdb.org/t/p/w185' + p, T342 = p => 'https://image.tmdb.org/t/p/w342' + p;
+function openPicker(f){
+  const cur = picks[f.key] || cache[f.key];
+  $('picker').innerHTML = `<h3>Poster wählen</h3>
+    <form class="pkform" id="pkForm"><input id="pkQ" type="search" value="${esc(cleanTitle(f.title))}" aria-label="Film suchen" autocomplete="off"><button class="btn">Anderen Film suchen</button></form>
+    <div class="pkres" id="pkRes"></div><p class="pkmsg" id="pkMsg"></p><div class="pkgrid" id="pkGrid"></div>
+    <div>${picks[f.key] ? `<button class="btn alt" id="pkReset">Eigene Auswahl zurücksetzen</button>` : ''}<button class="btn alt" id="pkCopy"${cur?.u ? '' : ' hidden'}>Bildlink für Sheet kopieren</button></div>`;
+  $('pkForm').addEventListener('submit', e => { e.preventDefault(); pkSearch(f, $('pkQ').value.trim()); });
+  $('pkReset')?.addEventListener('click', () => { delete picks[f.key]; store.set('fs-picks', picks); paintPoster(f.key); openPicker(f); });
+  $('pkCopy').addEventListener('click', async () => {
+    const u = (picks[f.key] || cache[f.key])?.u; if (!u) return;
+    try{ await navigator.clipboard.writeText(u); $('pkCopy').textContent = 'Kopiert! In die Spalte „Cover“ einfügen'; }catch{ $('pkMsg').textContent = u; }
+  });
+  $('picker').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const m = (cur?.l || '').match(/themoviedb\.org\/(movie|tv|collection)\/(\d+)/);
+  if (m) pkImages(f, m[1], m[2]); else pkSearch(f, cleanTitle(f.title));
+}
+async function pkSearch(f, query){
+  if (!query) return;
+  $('pkMsg').textContent = 'Suche …';
+  try{
+    const [multi, coll] = await Promise.all([tmdb('search/multi', { query }), tmdb('search/collection', { query }).catch(() => ({ results: [] }))]);
+    const res = [...(multi.results || []).filter(r => r.media_type === 'movie' || r.media_type === 'tv'), ...(coll.results || []).map(r => ({ ...r, media_type: 'collection' }))].slice(0, 15);
+    if (!res.length){ $('pkRes').innerHTML = ''; $('pkMsg').textContent = 'Nix gefunden. Anders schreiben, z. B. Originaltitel?'; return; }
+    $('pkRes').innerHTML = res.map(r => `<button data-t="${r.media_type}" data-id="${r.id}">${r.poster_path ? `<img src="${esc(T185(r.poster_path))}" alt="">` : '<img alt="">'}
+      <span>${esc(r.title || r.name)}<br><small style="color:var(--muted)">${esc((r.release_date || r.first_air_date || '').slice(0, 4) || (r.media_type === 'collection' ? 'Reihe' : r.media_type === 'tv' ? 'Serie' : ''))}</small></span></button>`).join('');
+    $('pkRes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => pkImages(f, b.dataset.t, b.dataset.id)));
+    pkImages(f, res[0].media_type, res[0].id);
+  }catch(e){ $('pkMsg').textContent = 'TMDB antwortet nicht. Key in den Einstellungen prüfen.'; }
+}
+async function pkImages(f, type, id){
+  $('pkRes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === type && b.dataset.id === String(id)));
+  $('pkMsg').textContent = 'Lade Poster …'; $('pkGrid').innerHTML = '';
+  try{
+    const d = await tmdb(`${type}/${id}/images`, { include_image_language: 'de,en,null' });
+    const rank = p => (p.iso_639_1 === 'de' ? 2 : p.iso_639_1 === 'en' ? 1 : 0) * 100 + (p.vote_average || 0);
+    const ps = (d.posters || []).sort((a, b) => rank(b) - rank(a)).slice(0, 60);
+    const curU = (picks[f.key] || cache[f.key])?.u || '';
+    $('pkMsg').textContent = ps.length ? `${ps.length} Poster, deutsche zuerst. Antippen zum Übernehmen.` : 'Für diesen Eintrag hat TMDB keine Poster.';
+    $('pkGrid').innerHTML = ps.map(p => `<button data-p="${esc(p.file_path)}" class="${curU.endsWith(p.file_path) ? 'sel' : ''}" title="${esc((p.iso_639_1 || 'ohne Text').toUpperCase())}"><img src="${esc(T185(p.file_path))}" alt="" loading="lazy"></button>`).join('');
+    $('pkGrid').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      picks[f.key] = { u: T342(b.dataset.p), l: `https://www.themoviedb.org/${type}/${id}`, s: 'tmdb' };
+      store.set('fs-picks', picks); paintPoster(f.key);
+      $('pkGrid').querySelectorAll('.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel');
+      $('pkCopy').hidden = false;
+      $('pkMsg').textContent = 'Übernommen! Gilt in diesem Browser. Für alle Geräte: Bildlink kopieren und ins Sheet (Spalte „Cover“).';
+    }));
+  }catch(e){ $('pkMsg').textContent = 'Poster konnten nicht geladen werden.'; }
 }
 
 /* ---------- Laden ---------- */
