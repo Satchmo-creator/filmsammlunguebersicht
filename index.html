@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filmsammlung</title>
+<meta name="description" content="Meine Filmsammlung: Cover, Editionen, Formate, Suche, Filter und Statistiken.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f1ed,#111214);--panel:light-dark(#ffffff,#1b1c20);--line:light-dark(#dcd8d0,#2c2e34);
+  --ink:light-dark(#16171a,#ecebe8);--muted:light-dark(#5f6168,#9a9ca4);
+  --accent:light-dark(#c8202e,#ff4d5a);--k4:light-dark(#16171a,#f2f2f2);--k4ink:light-dark(#fff,#111);
+  --bd:#1f6fd1;--dvd:#7a5bd6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;letter-spacing:.01em}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+</style>
+</head>
+<body>
+
+<style>
+header{background:#0d0e10;color:#f2f1ee;padding:28px 0 22px;border-bottom:4px solid var(--accent)}
+header .wrap{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(40px,7vw,64px)}
+header h1 span{color:var(--accent)}
+.kpis{display:flex;flex-wrap:wrap;gap:8px 22px;color:#bdbcc2;font-size:14px}
+.kpis b{display:block;font-size:24px;color:#fff;font-family:Anton,Impact,sans-serif;font-weight:400}
+.top-actions{display:flex;gap:8px}
+.icon-btn{background:#24262b;border:1px solid #34363c;color:#f2f1ee;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+.icon-btn:hover{background:#2e3036}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Film<span>sammlung</span></h1>
+      <div id="status" style="color:#9a9ca4;font-size:13px;margin-top:6px">Liste wird geladen …</div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="top-actions">
+      <button class="icon-btn" id="btnReload" title="Liste neu laden">↻ Neu laden</button>
+      <button class="icon-btn" id="btnSettings">Einstellungen</button>
+    </div>
+  </div>
+</header>
+
+<style>
+.bar{z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 0}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px}
+.tabs button{border:0;background:none;border-radius:8px;padding:0 14px;min-height:36px;cursor:pointer;font-weight:600;color:var(--muted)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+@media(min-width:900px){.bar{position:sticky;top:0}}
+.grid{align-items:start}
+#q{flex:1 1 220px;min-height:44px;font-size:16px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:0 14px}
+.bar select{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:0 10px;font-size:15px;max-width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;min-height:36px;padding:0 14px;cursor:pointer;font-size:14px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.count{font-size:14px;color:var(--muted);margin-left:auto}
+#btnReset{border:0;background:none;color:var(--accent);font-weight:600;cursor:pointer;min-height:36px}
+</style>
+<div class="bar">
+  <div class="wrap" id="controls">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabGrid" aria-selected="true">Sammlung</button>
+      <button role="tab" id="tabStats" aria-selected="false">Statistik</button>
+    </div>
+    <input id="q" type="search" placeholder="Suche nach Titel, Regie, Label, Edition …" autocomplete="off">
+    <div class="chips" id="fmtChips"></div>
+    <select id="fGenre" aria-label="Genre"></select>
+    <select id="fEd" aria-label="Edition"></select>
+    <select id="fFsk" aria-label="FSK"></select>
+    <select id="sort" aria-label="Sortierung">
+      <option value="title">Titel A–Z</option>
+      <option value="yearDesc">Jahr: neueste zuerst</option>
+      <option value="yearAsc">Jahr: älteste zuerst</option>
+      <option value="valueDesc">Wert: höchster zuerst</option>
+      <option value="runDesc">Laufzeit: längste zuerst</option>
+    </select>
+    <button id="btnReset">Filter zurücksetzen</button>
+    <span class="count" id="count"></span>
+  </div>
+</div>
+
+<style>
+main{padding:20px 0 60px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px 16px}
+@media(max-width:600px){.grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:16px 10px}}
+.card{background:none;border:0;padding:0;text-align:left;cursor:pointer;display:block;width:100%}
+.poster{position:relative;aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:var(--panel);box-shadow:0 6px 18px rgb(0 0 0/.18);transition:transform .15s}
+.card:hover .poster{transform:translateY(-3px)}
+.poster img{width:100%;height:100%;object-fit:cover;display:block}
+.ph{position:absolute;inset:0;display:flex;align-items:flex-end;padding:10px;font-family:Anton,Impact,sans-serif;font-size:19px;line-height:1.05;color:#fff;overflow-wrap:anywhere}
+.fmt{position:absolute;top:0;left:0;right:0;font-size:11px;font-weight:700;padding:4px 7px;color:#fff;letter-spacing:.02em}
+.fmt.k4{background:var(--k4);color:var(--k4ink)}.fmt.bd{background:var(--bd)}.fmt.dvd{background:var(--dvd)}
+.ed{position:absolute;bottom:6px;right:6px;font-size:11px;font-weight:700;background:rgb(0 0 0/.72);color:#fff;border-radius:5px;padding:2px 6px}
+.ed.steel{background:#9aa3ad;color:#111}.ed.media{background:var(--accent)}
+.card h3{font-family:Inter,sans-serif;font-weight:600;font-size:14px;line-height:1.25;margin-top:8px}
+.card p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.empty{padding:60px 0;text-align:center;color:var(--muted)}
+</style>
+<main class="wrap">
+  <section id="gridView"><div class="grid" id="grid"></div><div class="empty" id="empty" hidden>Nix gefunden. Filter lockern?</div></section>
+
+<style>
+#statsView{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.box h2{font-size:26px;margin-bottom:12px}
+.big{font-family:Anton,Impact,sans-serif;font-size:48px;line-height:1}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:14px;margin:7px 0}
+.row .t{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.row .t i{display:block;height:100%;background:var(--accent);border-radius:6px}
+.row span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.top li{margin:6px 0;font-size:15px}.top b{color:var(--accent)}
+</style>
+  <section id="statsView" hidden></section>
+</main>
+
+<style>
+footer{border-top:1px solid var(--line);padding:20px 0 40px;font-size:13px;color:var(--muted)}
+footer a{color:inherit}
+dialog{border:0;border-radius:16px;padding:0;background:var(--panel);color:var(--ink);width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 24px)}
+dialog::backdrop{background:rgb(0 0 0/.65)}
+.dlg{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:22px;padding:22px}
+@media(max-width:600px){.dlg{grid-template-columns:1fr}.dlg .poster{max-width:200px}}
+.dlg h2{font-size:34px;margin-bottom:4px}
+.dlg dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px 12px;margin:16px 0;font-size:15px}
+.dlg dt{color:var(--muted)}.dlg dd{margin:0}
+.close{position:sticky;top:0;float:right;margin:10px 10px 0 0;width:44px;height:44px;border-radius:50%;border:0;background:var(--line);cursor:pointer;font-size:20px}
+.links a{display:inline-block;margin:4px 12px 0 0;color:var(--accent);font-weight:600}
+.also{font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}
+.set{padding:22px}.set label{display:block;font-weight:600;margin:14px 0 6px}
+.set input{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 12px}
+.set p{font-size:14px;color:var(--muted);margin:6px 0}
+.btn{min-height:44px;border-radius:10px;border:0;padding:0 16px;font-weight:600;cursor:pointer;background:var(--accent);color:#fff;margin:14px 8px 0 0}
+.btn.alt{background:var(--line);color:var(--ink)}
+</style>
+<footer>
+  <div class="wrap">
+    <span id="attrib">Poster: Wikipedia.</span>
+    Daten live aus Google Sheets. Neue Filme einfach ins Sheet eintragen, beim nächsten Aufruf sind sie da.
+  </div>
+</footer>
+
+<dialog id="dlgFilm"><button class="close" data-close aria-label="Schließen">×</button><div id="dlgBody"></div></dialog>
+
+<dialog id="dlgSet">
+  <button class="close" data-close aria-label="Schließen">×</button>
+  <div class="set">
+    <h2 style="font-size:30px">Einstellungen</h2>
+    <label for="tmdbKey">TMDB-API-Key (optional)</label>
+    <input id="tmdbKey" type="password" autocomplete="off" placeholder="API-Key (v3) oder Lese-Token (v4)">
+    <p>Mit Key kommen die Poster von TMDB (deutsche Cover, bessere Trefferquote). Ohne Key nimmt die Seite Wikipedia. Der Key bleibt nur in diesem Browser gespeichert.</p>
+    <button class="btn" id="btnSaveKey">Speichern</button>
+    <button class="btn alt" id="btnClearCache">Poster neu suchen</button>
+    <p id="cacheInfo"></p>
+  </div>
+</dialog>
+
+<script>
+{
+const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRNW4aFPDtH0b28soe5tS03sc6CpQJ9eRjj7A7nxbavLKBaDKTbqavYegEJ85W5Bd_FGnXFcoIIm5fV/pub?gid=398071793&single=true&output=csv';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
+};
+
+/* ---------- CSV ---------- */
+function parseCSV(text){
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (q){ if (c === '"'){ if (text[i+1] === '"'){ f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ','){ row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r'){ if (c === '\r' && text[i+1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f || row.length){ row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+
+/* ---------- Normalisierung ---------- */
+const fmtNorm = s => { const t = s.toLowerCase(); if (t.includes('4k') || t.includes('uhd')) return '4K UHD'; if (t.includes('blu')) return 'Blu-ray'; if (t.includes('dvd')) return 'DVD'; return s.trim() || 'Sonstiges'; };
+const fmtClass = f => f === '4K UHD' ? 'k4' : f === 'Blu-ray' ? 'bd' : 'dvd';
+function edType(e){
+  const s = e.toLowerCase();
+  if (/steel|stellbook/.test(s)) return 'Steelbook';
+  if (/mediabook/.test(s)) return 'Mediabook';
+  if (/tape/.test(s)) return 'Tape Edition';
+  if (/collection|box|trilogy|double feature|komplett/.test(s)) return 'Box & Collection';
+  if (/keepcase/.test(s)) return 'Keepcase';
+  return 'Sonstiges';
+}
+const genreNorm = g => { const t = g.trim(); if (/^sci/i.test(t) || /science/i.test(t)) return 'Sci-Fi'; return t; };
+function fskNorm(s){ const m = s.match(/\d+/); if (m) return m[0]; if (/keine/i.test(s)) return '18'; return ''; }
+function num(s){ const n = parseFloat(String(s).replace(/[^\d,.-]/g, '').replace(',', '.')); return isFinite(n) ? n : null; }
+
+let films = [];
+function buildFilms(rows){
+  const head = rows[0].map(h => h.trim().toLowerCase());
+  const col = (...names) => head.findIndex(h => names.includes(h));
+  const C = { t: col('titel'), y: col('releasejahr','jahr'), g: col('genre'), r: col('regisseur','regie'), fsk: col('fsk'),
+    e: col('edition'), f: col('format'), l: col('label'), run: col('laufzeit'), v: col('wert'),
+    cover: col('cover','cover-url','bild'), tmdb: col('tmdb-id','tmdb id','tmdb') };
+  const get = (r, i) => i >= 0 ? (r[i] ?? '').trim() : '';
+  return rows.slice(1).map((r, i) => {
+    const title = get(r, C.t); if (!title) return null;
+    const year = get(r, C.y), edition = get(r, C.e), genreRaw = get(r, C.g);
+    return { i, title, year, yearN: num(year), genreRaw, genres: genreRaw ? genreRaw.split('/').map(genreNorm).filter(Boolean) : [],
+      director: get(r, C.r), fskRaw: get(r, C.fsk), fsk: fskNorm(get(r, C.fsk)), edition, ed: edType(edition),
+      format: fmtNorm(get(r, C.f)), label: get(r, C.l), run: num(get(r, C.run)), value: num(get(r, C.v)),
+      cover: get(r, C.cover), tmdbId: get(r, C.tmdb), isSeries: /serie/i.test(genreRaw) || /staffel/i.test(title),
+      key: (title.toLowerCase().replace(/\s+/g, ' ') + '|' + year) };
+  }).filter(Boolean);
+}
+
+/* ---------- Poster-Suche ---------- */
+const CACHE_KEY = 'fs-posters-v1';
+let cache = store.get(CACHE_KEY, {});
+let tmdbKey = store.get('fs-tmdb-key', '');
+let saveT;
+const saveCache = () => { clearTimeout(saveT); saveT = setTimeout(() => store.set(CACHE_KEY, cache), 800); };
+const srcTag = () => tmdbKey ? 'tmdb' : 'wiki';
+
+function cleanTitle(t){
+  let s = /\d\s*-\s*\d.*&/.test(t) ? t.split('&')[0] : t;
+  s = s.replace(/\(.*?\)/g, ' ')
+       .replace(/\bStaffel\b.*$/i, ' ').replace(/\bBox\b.*$/i, ' ').replace(/\bTeil\s*\d+.*$/i, ' ')
+       .replace(/\b\d+\s*-\s*\d+\b/g, ' ').replace(/\b(Trilogy|Collection|Remake|Killer Cut|Komplett\w*|UK Import)\b/gi, ' ')
+       .replace(/\.{2,}|…/g, ' ').replace(/\s+/g, ' ').trim();
+  return s || t;
+}
+function altTitle(t){ const m = t.match(/\(([^)]+)\)/); return m && !/import|^\s*3d\s*$/i.test(m[1]) ? m[1].trim() : ''; }
+
+async function getJSON(url, opts){ const r = await fetch(url, opts); if (!r.ok) throw new Error(r.status); return r.json(); }
+const WDE = 'https://de.wikipedia.org/w/api.php?format=json&origin=*&action=query';
+const WEN = 'https://en.wikipedia.org/w/api.php?format=json&origin=*&action=query';
+const thumb = p => p?.thumbnail?.source || null;
+
+async function enImage(title){
+  const d = await getJSON(`${WEN}&redirects=1&prop=pageimages&pithumbsize=500&pilicense=any&titles=${encodeURIComponent(title)}`);
+  const p = Object.values(d.query?.pages || {})[0];
+  return thumb(p);
+}
+async function wikiLookup(f){
+  const base = cleanTitle(f.title).replace(f.year, '').trim() || cleanTitle(f.title), alt = altTitle(f.title), kind = f.isSeries ? 'Fernsehserie' : 'Film';
+  const qs = [`${base} ${f.year} ${kind}`, `${base} ${kind}`]; if (alt) qs.push(`${alt} ${kind}`);
+  for (const q of [...new Set(qs)]){
+    const d = await getJSON(`${WDE}&generator=search&gsrlimit=1&gsrsearch=${encodeURIComponent(q)}&prop=langlinks&lllang=en`);
+    const p = Object.values(d.query?.pages || {})[0];
+    if (!p) continue;
+    const en = p.langlinks?.[0]?.['*'];
+    if (en){ const u = await enImage(en); if (u) return { u, l: 'https://de.wikipedia.org/wiki/' + encodeURIComponent(p.title.replace(/ /g, '_')), s: 'wiki' }; }
+  }
+  const d = await getJSON(`${WEN}&generator=search&gsrlimit=1&gsrsearch=${encodeURIComponent(`${alt || base} ${f.year} ${f.isSeries ? 'TV series' : 'film'}`)}&prop=pageimages&pithumbsize=500&pilicense=any`);
+  const p = Object.values(d.query?.pages || {})[0];
+  if (p && thumb(p)) return { u: thumb(p), l: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(p.title.replace(/ /g, '_')), s: 'wiki' };
+  return { u: null, s: 'wiki' };
+}
+async function tmdb(path, params = {}){
+  const v4 = tmdbKey.length > 60;
+  const qs = new URLSearchParams({ language: 'de-DE', ...params, ...(v4 ? {} : { api_key: tmdbKey }) });
+  return getJSON(`https://api.themoviedb.org/3/${path}?${qs}`, v4 ? { headers: { Authorization: 'Bearer ' + tmdbKey } } : undefined);
+}
+async function tmdbLookup(f){
+  const img = p => p ? 'https://image.tmdb.org/t/p/w342' + p : null;
+  const type = f.isSeries ? 'tv' : 'movie';
+  if (f.tmdbId){ const d = await tmdb(`${type}/${f.tmdbId}`); return { u: img(d.poster_path), l: `https://www.themoviedb.org/${type}/${d.id}`, s: 'tmdb' }; }
+  const base = cleanTitle(f.title).replace(f.year, '').trim() || cleanTitle(f.title), alt = altTitle(f.title);
+  const tries = [[base, f.yearN], [base, null]]; if (alt) tries.push([alt, null]);
+  for (const [query, year] of tries){
+    const params = { query }; if (year) params[type === 'tv' ? 'first_air_date_year' : 'year'] = year;
+    const d = await tmdb(`search/${type}`, params);
+    const hit = d.results?.find(r => r.poster_path);
+    if (hit) return { u: img(hit.poster_path), l: `https://www.themoviedb.org/${type}/${hit.id}`, s: 'tmdb' };
+  }
+  if (/\d+\s*-\s*\d+|collection|trilogy/i.test(f.title)){
+    const d = await tmdb('search/collection', { query: base });
+    const hit = d.results?.find(r => r.poster_path);
+    if (hit) return { u: img(hit.poster_path), l: `https://www.themoviedb.org/collection/${hit.id}`, s: 'tmdb' };
+  }
+  return { u: null, s: 'tmdb' };
+}
+async function lookup(f){
+  if (f.cover) return { u: f.cover, s: 'sheet' };
+  if (tmdbKey){ try{ const r = await tmdbLookup(f); if (r.u) return r; }catch(e){ console.warn('TMDB', e); } }
+  return wikiLookup(f);
+}
+const fresh = c => !!c && (c.s === 'sheet' || (c.m === srcTag() && (!!c.u || Date.now() - (c.t || 0) < 7 * 864e5)) || (!!c.u && !tmdbKey));
+const queue = [], pending = new Set(); let active = 0;
+function want(f){
+  if (f.cover && !cache[f.key]){ cache[f.key] = { u: f.cover, s: 'sheet' }; return; }
+  if (fresh(cache[f.key]) || pending.has(f.key)) return;
+  pending.add(f.key); queue.push(f); pump();
+}
+function pump(){
+  while (active < 3 && queue.length){
+    const f = queue.shift(); active++;
+    lookup(f).then(r => { cache[f.key] = { ...r, m: srcTag(), t: Date.now() }; saveCache(); paintPoster(f.key); })
+      .catch(e => console.warn('Poster', f.title, e))
+      .finally(() => { active--; pending.delete(f.key); setTimeout(pump, 120); });
+  }
+}
+function hue(s){ let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+function posterHTML(f){
+  const c = cache[f.key];
+  const inner = c?.u ? `<img src="${esc(c.u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+    : `<div class="ph" style="background:linear-gradient(160deg,hsl(${hue(f.title)} 35% 30%),hsl(${(hue(f.title)+40)%360} 40% 14%))">${esc(cleanTitle(f.title))}</div>`;
+  const edc = f.ed === 'Steelbook' ? ' steel' : f.ed === 'Mediabook' ? ' media' : '';
+  return `${inner}<span class="fmt ${fmtClass(f.format)}">${esc(f.format)}</span>${f.ed !== 'Keepcase' ? `<span class="ed${edc}">${esc(f.ed === 'Box & Collection' ? 'Box' : f.ed)}</span>` : ''}`;
+}
+function paintPoster(key){
+  document.querySelectorAll(`[data-key="${CSS.escape(key)}"] .poster`).forEach(el => { const f = films[+el.closest('[data-i]').dataset.i]; el.innerHTML = posterHTML(f); });
+}
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ io.unobserve(e.target); want(films[+e.target.dataset.i]); } }), { rootMargin: '600px' });
+
+/* ---------- Filter & Rendering ---------- */
+const FORMATS = ['Alle', '4K UHD', 'Blu-ray', 'DVD'];
+const ui = store.get('fs-ui', { q: '', fmt: 'Alle', genre: '', ed: '', fsk: '', sort: 'title' });
+const opts = (label, vals, sel) => `<option value="">${label}</option>` + vals.map(v => `<option${v === sel ? ' selected' : ''}>${esc(v)}</option>`).join('');
+const countBy = (arr, fn) => { const m = new Map(); arr.forEach(x => [].concat(fn(x)).forEach(k => k && m.set(k, (m.get(k) || 0) + 1))); return [...m].sort((a, b) => b[1] - a[1]); };
+
+function fillControls(){
+  $('fmtChips').innerHTML = FORMATS.map(f => `<button class="chip" data-fmt="${f}" aria-pressed="${ui.fmt === f}">${f}</button>`).join('');
+  $('fGenre').innerHTML = opts('Alle Genres', countBy(films, f => f.genres).map(x => x[0]).sort((a, b) => a.localeCompare(b, 'de')), ui.genre);
+  $('fEd').innerHTML = opts('Alle Editionen', ['Steelbook', 'Mediabook', 'Tape Edition', 'Box & Collection', 'Keepcase', 'Sonstiges'].filter(e => films.some(f => f.ed === e)), ui.ed);
+  $('fFsk').innerHTML = opts('Alle FSK', [...new Set(films.map(f => f.fsk).filter(Boolean))].sort((a, b) => a - b).map(x => x), ui.fsk);
+  $('fFsk').querySelectorAll('option[value=""] ~ option').forEach(o => o.textContent = 'FSK ' + o.value);
+  $('q').value = ui.q; $('sort').value = ui.sort;
+}
+function filtered(){
+  const q = ui.q.trim().toLowerCase();
+  let list = films.filter(f =>
+    (ui.fmt === 'Alle' || f.format === ui.fmt) && (!ui.genre || f.genres.includes(ui.genre)) &&
+    (!ui.ed || f.ed === ui.ed) && (!ui.fsk || f.fsk === ui.fsk) &&
+    (!q || [f.title, f.director, f.label, f.edition, f.genreRaw, f.year].join(' ').toLowerCase().includes(q)));
+  const by = { title: (a, b) => a.title.localeCompare(b.title, 'de', { numeric: true }),
+    yearDesc: (a, b) => (b.yearN || 0) - (a.yearN || 0), yearAsc: (a, b) => (a.yearN || 9999) - (b.yearN || 9999),
+    valueDesc: (a, b) => (b.value ?? -1) - (a.value ?? -1), runDesc: (a, b) => (b.run ?? -1) - (a.run ?? -1) };
+  return list.sort(by[ui.sort] || by.title);
+}
+function render(){
+  store.set('fs-ui', ui);
+  const list = filtered();
+  $('count').textContent = `${list.length} von ${films.length}`;
+  $('empty').hidden = list.length > 0;
+  io.disconnect();
+  $('grid').innerHTML = list.map(f => `<button class="card" data-i="${f.i}" data-key="${esc(f.key)}">
+      <div class="poster">${posterHTML(f)}</div>
+      <h3>${esc(f.title)}</h3><p>${esc([f.year, f.edition].filter(Boolean).join(' · '))}</p></button>`).join('');
+  $('grid').querySelectorAll('.card').forEach(el => io.observe(el));
+  if (!$('statsView').hidden) renderStats(list);
+}
+
+/* ---------- KPIs & Statistik ---------- */
+const eur = n => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+function renderKPIs(){
+  const k4 = films.filter(f => f.format === '4K UHD').length, steel = films.filter(f => f.ed === 'Steelbook').length;
+  const valued = films.filter(f => f.value != null), sum = valued.reduce((s, f) => s + f.value, 0);
+  $('kpis').innerHTML = [[films.length, 'Titel'], [k4, '4K UHD'], [steel, 'Steelbooks'], [eur(sum), `Wert (${valued.length} erfasst)`]]
+    .map(([v, l]) => `<div><b>${esc(v)}</b>${esc(l)}</div>`).join('');
+}
+function bars(title, pairs){
+  const max = Math.max(...pairs.map(p => p[1]), 1);
+  return `<div class="box"><h2>${esc(title)}</h2>${pairs.map(([k, v]) => `<div class="row"><span>${esc(k)}</span><span class="t"><i style="width:${(v / max * 100).toFixed(1)}%"></i></span><span>${v}</span></div>`).join('')}</div>`;
+}
+function renderStats(list){
+  const valued = list.filter(f => f.value != null), sum = valued.reduce((s, f) => s + f.value, 0);
+  const runs = list.filter(f => f.run), hours = Math.round(runs.reduce((s, f) => s + f.run, 0) / 60);
+  const decades = countBy(list.filter(f => f.yearN), f => Math.floor(f.yearN / 10) * 10 + 'er').sort((a, b) => parseInt(a[0]) - parseInt(b[0]));
+  const top = [...valued].sort((a, b) => b.value - a.value).slice(0, 6);
+  $('statsView').innerHTML =
+    `<div class="box"><h2>Gesamtwert</h2><div class="big">${eur(sum)}</div><p style="color:var(--muted)">Bei ${valued.length} von ${list.length} Titeln eingetragen, Schnitt ${valued.length ? eur(sum / valued.length) : '–'}. Erfasste Laufzeit: ${hours} Stunden Film.</p>
+      <ol class="top">${top.map(f => `<li>${esc(f.title)} <span style="color:var(--muted)">(${esc(f.ed)}, ${esc(f.format)})</span> <b>${eur(f.value)}</b></li>`).join('')}</ol></div>` +
+    bars('Formate', countBy(list, f => f.format)) + bars('Editionen', countBy(list, f => f.ed)) +
+    bars('Genres', countBy(list, f => f.genres).slice(0, 10)) + bars('Jahrzehnte', decades) +
+    bars('Labels', countBy(list, f => f.label).slice(0, 8));
+}
+
+/* ---------- Detail ---------- */
+function openFilm(f){
+  const c = cache[f.key];
+  const others = films.filter(o => o !== f && cleanTitle(o.title).toLowerCase() === cleanTitle(f.title).toLowerCase() && o.year === f.year);
+  const rows = [['Jahr', f.year], ['Genre', f.genreRaw], ['Regie', f.director], ['FSK', f.fskRaw], ['Format', f.format], ['Edition', f.edition],
+    ['Label', f.label], ['Laufzeit', f.run ? f.run + ' Min.' : ''], ['Wert', f.value != null ? eur(f.value) : '']].filter(r => r[1]);
+  const srcName = c?.s === 'tmdb' ? 'TMDB' : 'Wikipedia';
+  $('dlgBody').innerHTML = `<div class="dlg"><div class="poster">${posterHTML(f)}</div><div>
+    <h2>${esc(f.title)}</h2><div style="color:var(--muted)">${esc(f.ed)} · ${esc(f.format)}</div>
+    <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    <div class="links">${c?.l ? `<a href="${esc(c.l)}" target="_blank" rel="noopener">Auf ${srcName} ansehen</a>` : ''}
+      <a href="https://www.ofdb.de/suchergebnis/?${new URLSearchParams({ SText: cleanTitle(f.title) })}" target="_blank" rel="noopener">OFDb</a>
+      <a href="https://www.imdb.com/find/?${new URLSearchParams({ q: cleanTitle(f.title) + ' ' + f.year })}" target="_blank" rel="noopener">IMDb</a></div>
+    ${others.length ? `<p class="also">Auch in deiner Sammlung: ${others.map(o => esc(`${o.edition} (${o.format})`)).join(', ')}</p>` : ''}
+  </div></div>`;
+  $('dlgFilm').showModal();
+  want(f);
+}
+
+/* ---------- Laden ---------- */
+async function load(){
+  $('status').textContent = 'Liste wird geladen …';
+  try{
+    const r = await fetch(CSV_URL + '&t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const text = await r.text();
+    store.set('fs-csv', { text, at: Date.now() });
+    films = buildFilms(parseCSV(text));
+    $('status').textContent = 'Live aus Google Sheets · Stand ' + new Date().toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+  }catch(e){
+    const old = store.get('fs-csv', null);
+    if (!old){ $('status').textContent = 'Liste konnte nicht geladen werden. Internet da?'; return; }
+    films = buildFilms(parseCSV(old.text));
+    $('status').textContent = 'Offline: zeige gespeicherte Liste vom ' + new Date(old.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+  }
+  fillControls(); renderKPIs(); render(); updateAttrib();
+}
+function updateAttrib(){
+  $('attrib').innerHTML = tmdbKey ? 'Poster: <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> (dieses Produkt nutzt die TMDB-API, ist aber nicht von TMDB unterstützt oder zertifiziert), sonst Wikipedia.' : 'Poster: Wikipedia.';
+}
+
+/* ---------- Events ---------- */
+$('q').addEventListener('input', e => { ui.q = e.target.value; render(); });
+$('fmtChips').addEventListener('click', e => { const b = e.target.closest('[data-fmt]'); if (!b) return; ui.fmt = b.dataset.fmt; fillControls(); render(); });
+for (const [id, k] of [['fGenre', 'genre'], ['fEd', 'ed'], ['fFsk', 'fsk'], ['sort', 'sort']]) $(id).addEventListener('change', e => { ui[k] = e.target.value; render(); });
+$('btnReset').addEventListener('click', () => { Object.assign(ui, { q: '', fmt: 'Alle', genre: '', ed: '', fsk: '' }); fillControls(); render(); });
+$('grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openFilm(films[+c.dataset.i]); });
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }));
+function showTab(stats){
+  $('tabGrid').setAttribute('aria-selected', !stats); $('tabStats').setAttribute('aria-selected', stats);
+  $('gridView').hidden = stats; $('statsView').hidden = !stats;
+  if (stats) renderStats(filtered());
+}
+$('tabGrid').addEventListener('click', () => showTab(false));
+$('tabStats').addEventListener('click', () => showTab(true));
+$('btnReload').addEventListener('click', load);
+$('btnSettings').addEventListener('click', () => {
+  $('tmdbKey').value = tmdbKey;
+  const n = Object.values(cache).filter(c => c.u).length;
+  $('cacheInfo').textContent = `${n} Poster gespeichert.`;
+  $('dlgSet').showModal();
+});
+$('btnSaveKey').addEventListener('click', () => { tmdbKey = $('tmdbKey').value.trim(); store.set('fs-tmdb-key', tmdbKey); updateAttrib(); $('dlgSet').close(); render(); });
+$('btnClearCache').addEventListener('click', () => { cache = {}; store.set(CACHE_KEY, {}); $('dlgSet').close(); render(); });
+
+load();
+}
+</script>
+</body>
+</html>
